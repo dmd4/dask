@@ -686,6 +686,19 @@ def test_array_cumreduction_dtype(func, method, target_dtype):
     assert_eq(a_r, d_r)
 
 
+@pytest.mark.parametrize("method", ["sequential", "blelloch"])
+def test_cumsum_float_to_int_dtype(method):
+    # Regression: block preop must honor dtype (esp. blelloch), matching
+    # NumPy cast-then-cumsum semantics (gh-12977).
+    a = np.array([1.5, 2.5, 3.5, 1.5])
+    d = da.from_array(a, chunks=2)
+
+    expected = np.cumsum(a, axis=0, dtype="int64")
+    result = da.cumsum(d, axis=0, dtype="int64", method=method)
+
+    assert_eq(expected, result)
+
+
 @pytest.mark.parametrize("ufunc", ["add", "multiply", "maximum"])
 @pytest.mark.parametrize("target_dtype", [None, int, float])
 def test_array_cumreduction_ufunc(ufunc, target_dtype):

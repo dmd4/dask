@@ -1076,8 +1076,11 @@ def prefixscan_blelloch(func, preop, binop, x, axis=None, dtype=None, out=None):
     name = f"{func.__name__}-{tokenize(func, axis, preop, binop, x, dtype)}"
     base_key = (name,)
 
-    # Right now, the metadata for batches is incorrect, but this should be okay
-    batches = x.map_blocks(preop, axis=axis, keepdims=True, dtype=dtype)
+    # Right now, the metadata for batches is incorrect, but this should be okay.
+    # Pass dtype into preop so block aggregates match within-block cumscan casting
+    # (e.g. float input with dtype=int64 must truncate before summing, not after).
+    batch_preop = partial(preop, dtype=dtype) if dtype is not None else preop
+    batches = x.map_blocks(batch_preop, axis=axis, keepdims=True, dtype=dtype)
     # We don't need the last index until the end
     *indices, _last_index = full_indices = [
         list(
